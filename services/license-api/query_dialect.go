@@ -52,6 +52,12 @@ func rebindPostgres(query string) string {
 
 func copyQuoted(out *strings.Builder, query string, start int, quote byte) int {
 	out.WriteByte(query[start])
+	// Backslash escapes are enabled for PostgreSQL E'...' strings, but not
+	// ordinary strings when standard_conforming_strings is enabled.
+	escapeBackslash := false
+	if quote == '\'' && start > 0 && (query[start-1] == 'E' || query[start-1] == 'e') {
+		escapeBackslash = start == 1 || !isSQLIdentifierByte(query[start-2])
+	}
 	i := start + 1
 	for i < len(query) {
 		out.WriteByte(query[i])
@@ -61,13 +67,46 @@ func copyQuoted(out *strings.Builder, query string, start int, quote byte) int {
 			}
 			return i + 1
 		}
-		if query[i] == '\\' && quote == '\'' && i+1 < len(query) {
+		if escapeBackslash && query[i] == '\\' && i+1 < len(query) {
 			i++
 			out.WriteByte(query[i])
 		}
 		i++
 	}
 	return i
+}
+
+func isSQLIdentifierByte(ch byte) bool {
+	return ch == '_' || ch == '
+
+func dollarQuoteEnd(query string, start int) (int, bool) {
+	if start >= len(query) || query[start] != '$' { return 0, false }
+	rel := strings.IndexByte(query[start+1:], '$')
+	if rel < 0 { return 0, false }
+	tagBody := query[start+1 : start+1+rel]
+	if tagBody != "" {
+		for i := 0; i < len(tagBody); i++ {
+			ch := tagBody[i]
+			letter := ch == '_' || ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z'
+			digit := ch >= '0' && ch <= '9'
+			if !letter && !(digit && i > 0) { return 0, false }
+		}
+	}
+	tag := query[start : start+rel+2]
+	closeRel := strings.Index(query[start+len(tag):], tag)
+	if closeRel < 0 { return 0, false }
+	return start + len(tag) + closeRel + len(tag), true
+}
+
+func itoa(n int) string {
+	if n == 0 { return "0" }
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 { i--; buf[i] = byte('0' + n%10); n /= 10 }
+	return string(buf[i:])
+}
+ || ch >= 'a' && ch <= 'z' ||
+		ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9'
 }
 
 func dollarQuoteEnd(query string, start int) (int, bool) {
