@@ -49,4 +49,4 @@ The License API MVP and operational admin dashboard are available on `feature/po
 
 This branch is not production-ready. Compatibility testing against an anonymized legacy database, security review, signing-key management, and staging validation are required before production clients are moved. No production database, customer data, signing private key, or client endpoint has been migrated.
 
-See [apps/admin/README.md](apps/admin/README.md), [docs/architecture.md](docs/architecture.md), and [docs/migration.md](docs/migration.md).
+The Member Area MVP security and API design is documented in [docs/member-area-mvp.md](docs/member-area-mvp.md). It is a design specification, not a live customer portal. See also [apps/admin/README.md](apps/admin/README.md), [docs/architecture.md](docs/architecture.md), and [docs/migration.md](docs/migration.md).
