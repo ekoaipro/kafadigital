@@ -89,6 +89,7 @@ func main() {
 	if _, err := db.Exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;`); err != nil { log.Fatal(err) }
 	if err := migrate(db); err != nil { log.Fatal(err) }
 	if err := migratePlatform(db); err != nil { log.Fatal(err) }
+	if err := migrateMemberAuth(db); err != nil { log.Fatal(err) }
 
 	days, _ := strconv.Atoi(env("LICENSE_OFFLINE_GRACE_DAYS", "30"))
 	if days < 1 || days > 90 { log.Fatal("LICENSE_OFFLINE_GRACE_DAYS must be between 1 and 90") }
