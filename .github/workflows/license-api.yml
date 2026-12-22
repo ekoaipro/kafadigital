@@ -36,3 +36,35 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Vet
         run: go vet ./...
+
+  postgres-schema:
+    name: Validate PostgreSQL schema
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: kafa_license_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kafa_license_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Apply PostgreSQL schema to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d kafa_license_test -v ON_ERROR_STOP=1 -f services/license-api/migrations/postgres/001_initial_schema.sql
+      - name: Verify GOWA Blast lifetime policy
+        env:
+          PGPASSWORD: postgres
+        run: |
+          result="$(psql -h 127.0.0.1 -U postgres -d kafa_license_test -Atc "SELECT p.id || '|' || pl.billing_type || '|' || pl.duration_days || '|' || pl.device_limit || '|' || pl.offline_grace_days FROM products p JOIN plans pl ON pl.product_id=p.id WHERE p.id='gowa-blast' AND pl.code='lifetime'")"
+          test "$result" = "gowa-blast|lifetime|0|1|30"
