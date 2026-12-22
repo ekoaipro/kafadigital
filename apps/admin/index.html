@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>KAFA Digital · Admin</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f4f6fa}
+*{box-sizing:border-box}body{margin:0}.shell{max-width:1180px;margin:auto;padding:28px 20px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:26px}
+h1{font-size:24px;margin:0}p{color:#68738a;margin:6px 0 0}.panel,.metric{background:white;border:1px solid #e4e8f0;border-radius:14px;padding:18px}
+.auth{display:flex;gap:8px;align-items:center}.auth input{width:min(340px,45vw)}
+input,button,select{font:inherit;border-radius:9px;padding:10px 12px;border:1px solid #d8deea;background:#fff}
+button{background:#172033;color:#fff;border-color:#172033;cursor:pointer}button.secondary{background:white;color:#172033}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}.metric span{display:block;color:#68738a;font-size:13px}.metric strong{display:block;font-size:28px;margin-top:8px}
+.columns{display:grid;grid-template-columns:1fr 1.6fr;gap:16px}.section-title{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px}h2{font-size:17px;margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #edf0f5;vertical-align:top}th{color:#68738a;font-weight:600}
+.table-wrap{overflow:auto}.muted{color:#68738a}.status{display:inline-block;padding:4px 8px;border-radius:99px;background:#edf7ef;color:#217342;font-size:12px}.status.revoked{background:#fff0ef;color:#a23b34}
+.error{color:#a23b34;margin-top:10px}.hidden{display:none}.empty{padding:22px;text-align:center;color:#68738a}
+@media(max-width:760px){.shell{padding:18px 12px}header{align-items:flex-start;flex-direction:column}.auth{width:100%}.auth input{width:100%;min-width:0}.metrics{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header><div><h1>KAFA Digital License Platform</h1><p>Admin overview · Multi-product licensing</p></div>
+<form class="auth" id="authForm"><input id="token" type="password" autocomplete="current-password" placeholder="LICENSE_ADMIN_TOKEN" required><button>Connect</button><button type="button" class="secondary" id="logout">Logout</button></form></header>
+<div id="message" class="muted" role="status">Masukkan admin token untuk memuat data.</div>
+<section class="metrics">
+<div class="metric"><span>Total produk</span><strong id="mProducts">—</strong></div>
+<div class="metric"><span>Lisensi aktif</span><strong id="mActive">—</strong></div>
+<div class="metric"><span>Lisensi dicabut</span><strong id="mRevoked">—</strong></div>
+<div class="metric"><span>Pembayaran menunggu</span><strong id="mPending">—</strong></div>
+</section>
+<div class="columns">
+<section class="panel"><div class="section-title"><h2>Produk</h2><button class="secondary" id="reload">Refresh</button></div>
+<div class="table-wrap"><table><thead><tr><th>Produk</th><th>Status</th><th>Plan</th><th>Lisensi</th></tr></thead><tbody id="products"></tbody></table></div></section>
+<section class="panel"><div class="section-title"><h2>Lisensi terbaru</h2><select id="productFilter"><option value="">Semua produk</option></select></div>
+<div class="table-wrap"><table><thead><tr><th>Pelanggan</th><th>Produk / Paket</th><th>Status</th><th>Perangkat</th><th>Dibuat</th></tr></thead><tbody id="licenses"></tbody></table></div>
+</section>
+</div>
+<p class="muted" style="font-size:12px;margin-top:16px">Token hanya disimpan di session browser ini. Jangan gunakan dashboard melalui HTTP publik; gunakan HTTPS dan akses admin yang dibatasi.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let token=sessionStorage.getItem("kafa_admin_token")||"";
+$("token").value=token;
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function date(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.valueOf())?"—":d.toLocaleDateString("id-ID");}
+async function api(path){const res=await fetch(path,{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.message||("HTTP "+res.status));return data;}
+async function load(){if(!token){$("message").textContent="Masukkan admin token untuk memuat data.";return;}
+$("message").textContent="Memuat data…";
+try{const [dash,prod,lic]=await Promise.all([api("/v1/admin/dashboard"),api("/v1/admin/products"),api("/v1/admin/licenses?limit=50"+($("productFilter").value?"&product_id="+encodeURIComponent($("productFilter").value):""))]);
+$("mProducts").textContent=dash.products;$("mActive").textContent=dash.active_licenses;$("mRevoked").textContent=dash.revoked_licenses;$("mPending").textContent=dash.pending_payments;
+$("products").innerHTML=prod.products.length?prod.products.map(p=>"<tr><td><strong>"+esc(p.name)+"</strong><br><span class='muted'>"+esc(p.id)+"</span></td><td>"+esc(p.status)+"</td><td>"+p.plan_count+"</td><td>"+p.license_count+"</td></tr>").join(""):"<tr><td colspan='4' class='empty'>Belum ada produk.</td></tr>";
+const current=$("productFilter").value;
+$("productFilter").innerHTML="<option value=''>Semua produk</option>"+prod.products.map(p=>"<option value='"+esc(p.id)+"'>"+esc(p.name)+"</option>").join("");
+$("productFilter").value=current;
+$("licenses").innerHTML=lic.licenses.length?lic.licenses.map(l=>"<tr><td><strong>"+esc(l.customer_name)+"</strong><br><span class='muted'>"+esc(l.customer_email)+"</span></td><td>"+esc(l.product_name||"GOWA Blast")+"<br><span class='muted'>"+esc(l.plan_name||l.plan_code||"Lifetime")+"</span></td><td><span class='status "+(l.status==="revoked"?"revoked":"")+"'>"+esc(l.status)+"</span></td><td>"+l.activation_count+" / "+l.device_limit+"</td><td>"+date(l.created_at)+"</td></tr>").join(""):"<tr><td colspan='5' class='empty'>Belum ada lisensi.</td></tr>";
+$("message").textContent="Terhubung · Data diperbarui "+new Date().toLocaleTimeString("id-ID");
+}catch(e){$("message").innerHTML="<span class='error'>Gagal memuat: "+esc(e.message)+"</span>";}}
+$("authForm").addEventListener("submit",e=>{e.preventDefault();token=$("token").value.trim();sessionStorage.setItem("kafa_admin_token",token);load();});
+$("logout").addEventListener("click",()=>{token="";$("token").value="";sessionStorage.removeItem("kafa_admin_token");$("message").textContent="Token dihapus dari sesi browser.";});
+$("reload").addEventListener("click",load);$("productFilter").addEventListener("change",load);
+if(token)load();
+</script>
+</body></html>
