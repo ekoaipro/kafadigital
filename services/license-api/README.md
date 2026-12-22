@@ -90,6 +90,21 @@ Persist the signing key securely across restarts. Do not regenerate it after dep
 
 The original GOWA Blast routes remain available for backward compatibility with the MVP client. New products should use the product-scoped routes above. GOWA Blast is seeded with a `lifetime` plan configured for one device and 30-day offline grace; its existing license and activation rows are preserved by the additive migration.
 
+
+## Member Area foundation (in progress)
+
+The API startup now applies an additive member-auth schema migration. It creates:
+
+- `customers` for verified customer identities and password verifiers.
+- `customer_sessions` for hashed opaque session tokens and revocation/expiry metadata.
+- `customer_email_tokens` for hashed, single-use verification/recovery tokens.
+- `license_customer_links` for explicit license ownership associations.
+- `device_reset_requests` for auditable, manually reviewed device reset requests.
+
+The initial security primitives in `member_auth.go` provide PBKDF2-HMAC-SHA256 password hashing, constant-time password verification, cryptographically random member tokens with SHA-256 digests, and basic email normalization. Tests cover these primitives and verify that the additive migrations preserve a legacy GOWA Blast license.
+
+**Not implemented yet:** member HTTP routes, email delivery, cookie/session middleware, CSRF protection, rate limiting, account registration/login, password recovery, customer license endpoints, and device-reset review handlers. The schema alone does not constitute a usable or production-ready member portal. The full implementation plan is in [docs/member-area-mvp.md](../../docs/member-area-mvp.md).
+
 ## Security and production readiness
 
 - Never commit `LICENSE_ADMIN_TOKEN` or `LICENSE_SIGNING_PRIVATE_KEY`.
