@@ -42,6 +42,13 @@ Apply schema changes inside a transaction. Run the schema against a disposable N
 - Keep the old API and database available during staging. Rollback means switching the API back to the old SQLite-backed service; do not dual-write until reconciliation and idempotency are designed.
 - Production cutover requires explicit approval after staging acceptance.
 
+## Latest verification
+
+- GitHub Actions run #64 completed successfully for the PostgreSQL foundation branch.
+- The Go test job passed, including `go test -race -count=1 ./...` and `go vet ./...`.
+- The disposable PostgreSQL 17 job successfully applied the baseline schema and verified the GOWA Blast policy tuple: lifetime, no expiry, one device, and 30-day offline grace.
+- These checks validate the current Go tests and schema file separately. They do **not** validate the Go API against PostgreSQL because the API still opens SQLite directly and `rebindPostgres` is not connected to database calls.
+
 ## Current boundary
 
 Connecting Neon in Vercel only provisions environment variables for Vercel deployments. It does not automatically make this Go service serverless-compatible, migrate SQLite data, or deploy a backend. The current service uses a persistent SQLite file and SQLite-specific SQL, so it must not be deployed against Neon until the code and tests above are complete.
