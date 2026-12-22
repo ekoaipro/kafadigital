@@ -11,6 +11,8 @@ func TestRebindPostgres(t *testing.T) {
 		{"line comment", "SELECT ? -- ignore ?\nFROM t WHERE id=?", "SELECT $1 -- ignore ?\nFROM t WHERE id=$2"},
 		{"block comment", "SELECT ? /* ignore ? /* nested ? */ still ? */ WHERE id=?", "SELECT $1 /* ignore ? /* nested ? */ still ? */ WHERE id=$2"},
 		{"dollar quote", "SELECT $tag$ ? and ' ? '$tag$ WHERE id=?", "SELECT $tag$ ? and ' ? '$tag$ WHERE id=$1"},
+		{"empty dollar quote", "SELECT $ ? and ' ? '$ WHERE id=?", "SELECT $ ? and ' ? '$ WHERE id=$1"},
+		{"dollar tag cannot start with digit", "SELECT $1$ WHERE id=?", "SELECT $1$ WHERE id=$1"},
 		{"no placeholders", "SELECT 1", "SELECT 1"},
 	}
 	for _, tt := range tests {
