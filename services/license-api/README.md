@@ -60,7 +60,7 @@ A lifetime plan uses `billing_type: "lifetime"` and `duration_days: 0`. The prod
 Requires Go 1.27.5 or newer.
 
 ```sh
-cd license-server
+cd services/license-api
 go mod tidy
 export LICENSE_ADMIN_TOKEN="$(openssl rand -hex 32)"
 export LICENSE_SIGNING_PRIVATE_KEY="$(go run . -generate-signing-key)"
