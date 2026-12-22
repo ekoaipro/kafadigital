@@ -35,6 +35,15 @@ New endpoints:
 
 Admin endpoints require `Authorization: Bearer $LICENSE_ADMIN_TOKEN`.
 
+Read-only admin dashboard endpoints:
+
+- `GET /v1/admin/dashboard` — product, active/revoked license, and unverified-payment totals.
+- `GET /v1/admin/products` — product catalog with plan/license counts.
+- `GET /v1/admin/products/{id}/plans` — plans and entitlements for a product.
+- `GET /v1/admin/licenses?limit=50&product_id=gowa-blast&status=active` — recent license metadata; license keys and key hashes are never returned.
+
+A lightweight static dashboard is in `apps/admin/`. Serve it on the same origin as the API (or proxy these paths) and use HTTPS. The current shared bearer token is MVP authentication only.
+
 ### Create a product
 
 ```sh
