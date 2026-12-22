@@ -60,17 +60,21 @@ func (s *Server) adminListPlans(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(`SELECT id,code,name,billing_type,duration_days,device_limit,offline_grace_days,status,created_at
 		FROM plans WHERE product_id=? ORDER BY created_at DESC,name`,productID)
 	if err != nil { writeError(w,500,"database_error","could not list plans"); return }
-	defer rows.Close()
-	items := make([]map[string]any,0)
+	type planRow struct { id,code,name,billing,status string; duration,devices,grace int; created int64 }
+	plans := make([]planRow,0)
 	for rows.Next() {
-		var id,code,name,billing,status string
-		var duration,devices,grace int
-		var created int64
-		if err := rows.Scan(&id,&code,&name,&billing,&duration,&devices,&grace,&status,&created); err != nil {
-			writeError(w,500,"database_error","could not read plans"); return
+		var p planRow
+		if err := rows.Scan(&p.id,&p.code,&p.name,&p.billing,&p.duration,&p.devices,&p.grace,&p.status,&p.created); err != nil {
+			rows.Close(); writeError(w,500,"database_error","could not read plans"); return
 		}
+		plans=append(plans,p)
+	}
+	if err := rows.Err(); err != nil { rows.Close(); writeError(w,500,"database_error","could not read plans"); return }
+	_ = rows.Close()
+	items := make([]map[string]any,0,len(plans))
+	for _, p := range plans {
 		entitlements := map[string]any{}
-		erows, e := s.db.Query("SELECT entitlement_key,entitlement_value FROM plan_entitlements WHERE plan_id=?",id)
+		erows, e := s.db.Query("SELECT entitlement_key,entitlement_value FROM plan_entitlements WHERE plan_id=?",p.id)
 		if e != nil { writeError(w,500,"database_error","could not read plan entitlements"); return }
 		for erows.Next() {
 			var key, raw string
@@ -81,11 +85,10 @@ func (s *Server) adminListPlans(w http.ResponseWriter, r *http.Request) {
 		e = erows.Err()
 		_ = erows.Close()
 		if e != nil { writeError(w,500,"database_error","could not read plan entitlements"); return }
-		items = append(items,map[string]any{"id":id,"code":code,"name":name,"billing_type":billing,
-			"duration_days":duration,"device_limit":devices,"offline_grace_days":grace,"status":status,
-			"created_at":time.Unix(created,0).UTC().Format(time.RFC3339),"entitlements":entitlements})
+		items = append(items,map[string]any{"id":p.id,"code":p.code,"name":p.name,"billing_type":p.billing,
+			"duration_days":p.duration,"device_limit":p.devices,"offline_grace_days":p.grace,"status":p.status,
+			"created_at":time.Unix(p.created,0).UTC().Format(time.RFC3339),"entitlements":entitlements})
 	}
-	if err := rows.Err(); err != nil { writeError(w,500,"database_error","could not read plans"); return }
 	writeJSON(w,200,map[string]any{"product_id":productID,"plans":items})
 }
 
