@@ -45,6 +45,6 @@ Existing GOWA Blast license keys and activation records must not be invalidated 
 
 ## Development status
 
-This repository is the dedicated home for the platform. The existing MVP implementation currently lives in the GOWA Blast repository and must be migrated here in reviewed, testable steps. Do not point production clients to this repository until the API, database migration, signing-key management, and deployment have been validated.
+The License API MVP has been ported into `services/license-api/` on the `feature/port-license-api` branch, including product-scoped endpoints and tests. It is not yet production-ready: CI, compatibility testing against a real anonymized legacy database, signing-key management, and deployment review must pass before production clients are moved.
 
 See [docs/architecture.md](docs/architecture.md) for the target architecture and [docs/migration.md](docs/migration.md) for the migration approach.
