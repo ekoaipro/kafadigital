@@ -71,18 +71,22 @@ func copyQuoted(out *strings.Builder, query string, start int, quote byte) int {
 }
 
 func dollarQuoteEnd(query string, start int) (int, bool) {
-	endTag := strings.IndexByte(query[start:], '$')
-	if endTag < 1 { return 0, false }
-	tag := query[start : start+endTag+1]
-	for j := 1; j < len(tag)-1; j++ {
-		c := tag[j]
-		if !(c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
-			return 0, false
+	if start >= len(query) || query[start] != '$' { return 0, false }
+	rel := strings.IndexByte(query[start+1:], '$')
+	if rel < 0 { return 0, false }
+	tagBody := query[start+1 : start+1+rel]
+	if tagBody != "" {
+		for i := 0; i < len(tagBody); i++ {
+			ch := tagBody[i]
+			letter := ch == '_' || ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z'
+			digit := ch >= '0' && ch <= '9'
+			if !letter && !(digit && i > 0) { return 0, false }
 		}
 	}
-	closeAt := strings.Index(query[start+len(tag):], tag)
-	if closeAt < 0 { return 0, false }
-	return start + len(tag) + closeAt + len(tag), true
+	tag := query[start : start+rel+2]
+	closeRel := strings.Index(query[start+len(tag):], tag)
+	if closeRel < 0 { return 0, false }
+	return start + len(tag) + closeRel + len(tag), true
 }
 
 func itoa(n int) string {
