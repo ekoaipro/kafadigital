@@ -113,7 +113,15 @@ func main() {
 
 	addr := env("LICENSE_ADDR", "127.0.0.1:8091")
 	log.Printf("KAFA Digital License Platform listening on %s", addr)
-	server := &http.Server{\n\t\tAddr: addr,\n\t\tHandler: securityHeaders(mux),\n\t\tReadHeaderTimeout: 5 * time.Second,\n\t\tReadTimeout: 15 * time.Second,\n\t\tWriteTimeout: 15 * time.Second,\n\t\tIdleTimeout: 60 * time.Second,\n\t}\n\tlog.Fatal(server.ListenAndServe())
+	server := &http.Server{
+		Addr: addr,
+		Handler: securityHeaders(mux),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+		IdleTimeout: 60 * time.Second,
+	}
+	log.Fatal(server.ListenAndServe())
 }
 
 func migrate(db *sql.DB) error {
@@ -317,9 +325,7 @@ func hashKey(key string) string { sum:=sha256.Sum256([]byte(strings.ToUpper(stri
 func env(key,fallback string) string { if v:=strings.TrimSpace(os.Getenv(key)); v!="" { return v }; return fallback }
 func subtleCompare(a,b string) bool {
 	if len(a)!=len(b) { return false }
-	var diff byte
-	for i:=0;i<len(a);i++ { diff |= a[i]^b[i] }
-	return diff==0
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request) {
