@@ -30,8 +30,8 @@ jobs:
           go-version-file: services/license-api/go.mod
           cache: true
           cache-dependency-path: services/license-api/go.mod
-      - name: Download dependencies
-        run: go mod download
+      - name: Resolve and verify module graph
+        run: go mod tidy
       - name: Run tests
         run: go test -race -count=1 ./...
       - name: Vet
