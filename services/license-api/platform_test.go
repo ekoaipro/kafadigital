@@ -39,3 +39,30 @@ func TestCreateProductAndPlan(t *testing.T) {
 	if err := s.db.QueryRow("SELECT device_limit,offline_grace_days,duration_days FROM plans WHERE id='kafa-crm-pro-annual'").Scan(&devices,&grace,&duration); err != nil { t.Fatal(err) }
 	if devices != 3 || grace != 14 || duration != 365 { t.Fatalf("unexpected plan policy: devices=%d grace=%d duration=%d",devices,grace,duration) }
 }
+
+func TestPlatformMigrationPreservesLegacyGOWALicenseAndActivation(t *testing.T) {
+	s := testServer(t)
+	legacyKey := "GOWA-LEGACY-KEY-012345678901234567890123456789"
+	_, err := s.db.Exec(`INSERT INTO licenses(id,key_hash,customer_name,payment_verified,plan,status,device_limit,created_at)
+		VALUES('legacy-license',?,'Legacy Customer',1,'lifetime','active',1,unixepoch())`, hashKey(legacyKey))
+	if err != nil { t.Fatal(err) }
+	_, err = s.db.Exec(`INSERT INTO activations(id,license_id,installation_id,app_version,activated_at,last_seen_at)
+		VALUES('legacy-activation','legacy-license','legacy-installation-identifier','1.0',unixepoch(),unixepoch())`)
+	if err != nil { t.Fatal(err) }
+
+	if err := migratePlatform(s.db); err != nil { t.Fatal(err) }
+
+	var productID, planID, customer string
+	if err := s.db.QueryRow("SELECT product_id,plan_id,customer_name FROM licenses WHERE id='legacy-license'").Scan(&productID,&planID,&customer); err != nil { t.Fatal(err) }
+	if productID != "gowa-blast" || planID != "gowa-blast-lifetime" || customer != "Legacy Customer" {
+		t.Fatalf("legacy license changed during migration: product=%q plan=%q customer=%q",productID,planID,customer)
+	}
+	var activationID, installationID string
+	if err := s.db.QueryRow("SELECT id,installation_id FROM activations WHERE license_id='legacy-license'").Scan(&activationID,&installationID); err != nil { t.Fatal(err) }
+	if activationID != "legacy-activation" || installationID != "legacy-installation-identifier" {
+		t.Fatalf("legacy activation was not preserved: id=%q installation=%q",activationID,installationID)
+	}
+	var count int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM activations WHERE license_id='legacy-license'").Scan(&count); err != nil { t.Fatal(err) }
+	if count != 1 { t.Fatalf("expected exactly one preserved activation, got %d",count) }
+}
