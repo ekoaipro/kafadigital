@@ -68,3 +68,42 @@ func TestActivationTokenSignatureAndExpiry(t *testing.T) {
 	claims,ok:=s.authenticateActivation(res,req)
 	if !ok || claims.ActivationID!="activation-1" { t.Fatalf("valid token rejected: %s",res.Body.String()) }
 }
+
+
+func TestConcurrentActivationCannotExceedSingleDeviceLimit(t *testing.T) {
+	s := testServer(t)
+	createReq := httptest.NewRequest(http.MethodPost, "/v1/admin/licenses", strings.NewReader(`{"customer_name":"Concurrent Test","payment_verified":true}`))
+	createRes := httptest.NewRecorder()
+	s.createLicense(createRes, createReq)
+	if createRes.Code != http.StatusCreated { t.Fatalf("create failed: %d %s", createRes.Code, createRes.Body.String()) }
+	var created map[string]any
+	if err := json.Unmarshal(createRes.Body.Bytes(), &created); err != nil { t.Fatal(err) }
+	key := created["license_key"].(string)
+
+	type result struct { status int; body string }
+	results := make(chan result, 2)
+	for _, installation := range []string{"concurrent-installation-0001", "concurrent-installation-0002"} {
+		go func(id string) {
+			body := `{"license_key":"` + key + `","installation_id":"` + id + `","app_version":"test"}`
+			req := httptest.NewRequest(http.MethodPost, "/v1/activations", strings.NewReader(body))
+			res := httptest.NewRecorder()
+			s.activate(res, req)
+			results <- result{status: res.Code, body: res.Body.String()}
+		}(installation)
+	}
+	successes, conflicts := 0, 0
+	for i := 0; i < 2; i++ {
+		got := <-results
+		switch got.status {
+		case http.StatusOK: successes++
+		case http.StatusConflict: conflicts++
+		default: t.Fatalf("unexpected concurrent activation result: %d %s", got.status, got.body)
+		}
+	}
+	if successes != 1 || conflicts != 1 {
+		t.Fatalf("expected exactly one activation and one device-limit conflict; successes=%d conflicts=%d", successes, conflicts)
+	}
+	var count int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM activations").Scan(&count); err != nil { t.Fatal(err) }
+	if count != 1 { t.Fatalf("expected one activation row, got %d", count) }
+}
