@@ -218,30 +218,46 @@ func (s *Server) activate(w http.ResponseWriter, r *http.Request) {
 	if len(req.LicenseKey) < 20 || len(req.InstallationID) < 16 || len(req.InstallationID) > 128 {
 		writeError(w, 400, "invalid_activation", "license_key or installation_id is invalid"); return
 	}
+
+	// Keep the license/device-limit check and activation insert in one transaction.
+	// This prevents two concurrent requests from both observing an unused device slot.
+	tx, err := s.db.Begin()
+	if err != nil { writeError(w, 500, "database_error", "could not begin activation"); return }
+	defer tx.Rollback()
+
 	var id, status string
-	var verified int
-	var limit int
-	err := s.db.QueryRow("SELECT id,status,payment_verified,device_limit FROM licenses WHERE key_hash=?", hashKey(req.LicenseKey)).Scan(&id,&status,&verified,&limit)
+	var verified, limit int
+	err = tx.QueryRow("SELECT id,status,payment_verified,device_limit FROM licenses WHERE key_hash=?", hashKey(req.LicenseKey)).Scan(&id,&status,&verified,&limit)
 	if errors.Is(err, sql.ErrNoRows) { writeError(w, 404, "license_not_found", "license key was not found"); return }
 	if err != nil { writeError(w, 500, "database_error", "could not read license"); return }
 	if status != "active" || verified != 1 { writeError(w, 403, "license_inactive", "license is not active"); return }
 
 	var activationID string
-	err = s.db.QueryRow("SELECT id FROM activations WHERE license_id=? AND installation_id=?", id, req.InstallationID).Scan(&activationID)
+	err = tx.QueryRow("SELECT id FROM activations WHERE license_id=? AND installation_id=?", id, req.InstallationID).Scan(&activationID)
 	now := time.Now().UTC()
-	if errors.Is(err, sql.ErrNoRows) {
+	isNew := errors.Is(err, sql.ErrNoRows)
+	if isNew {
 		var count int
-		if err := s.db.QueryRow("SELECT COUNT(*) FROM activations WHERE license_id=?", id).Scan(&count); err != nil { writeError(w, 500, "database_error", "could not check device limit"); return }
+		if err := tx.QueryRow("SELECT COUNT(*) FROM activations WHERE license_id=?", id).Scan(&count); err != nil {
+			writeError(w, 500, "database_error", "could not check device limit"); return
+		}
 		if count >= limit { writeError(w, 409, "device_limit_reached", "this lifetime license is already activated on another computer"); return }
-		buf := make([]byte, 16); if _, err := rand.Read(buf); err != nil { writeError(w, 500, "internal_error", "could not create activation"); return }
+		buf := make([]byte, 16)
+		if _, err := rand.Read(buf); err != nil { writeError(w, 500, "internal_error", "could not create activation"); return }
 		activationID = hex.EncodeToString(buf)
-		_, err = s.db.Exec("INSERT INTO activations(id,license_id,installation_id,app_version,activated_at,last_seen_at) VALUES(?,?,?,?,?,?)", activationID,id,req.InstallationID,req.AppVersion,now.Unix(),now.Unix())
-		if err != nil { writeError(w, 409, "activation_conflict", "activation could not be created"); return }
-		s.audit("client", "license.activated", id, "new device activation")
-	} else if err != nil { writeError(w, 500, "database_error", "could not read activation"); return
+		if _, err := tx.Exec("INSERT INTO activations(id,license_id,installation_id,app_version,activated_at,last_seen_at) VALUES(?,?,?,?,?,?)", activationID,id,req.InstallationID,req.AppVersion,now.Unix(),now.Unix()); err != nil {
+			writeError(w, 409, "activation_conflict", "activation could not be created"); return
+		}
+	} else if err != nil {
+		writeError(w, 500, "database_error", "could not read activation"); return
 	} else {
-		_, _ = s.db.Exec("UPDATE activations SET app_version=?,last_seen_at=? WHERE id=?", req.AppVersion,now.Unix(),activationID)
+		if _, err := tx.Exec("UPDATE activations SET app_version=?,last_seen_at=? WHERE id=?", req.AppVersion,now.Unix(),activationID); err != nil {
+			writeError(w, 500, "database_error", "could not update activation"); return
+		}
 	}
+	if err := tx.Commit(); err != nil { writeError(w, 409, "activation_conflict", "activation could not be committed; retry the request"); return }
+	if isNew { s.audit("client", "license.activated", id, "new device activation") }
+
 	token, expires, err := s.issueToken(activationID,id,now)
 	if err != nil { writeError(w, 500, "signing_error", "could not issue activation token"); return }
 	writeJSON(w, 200, map[string]any{"activation_id":activationID,"activation_token":token,"token_expires_at":expires.Format(time.RFC3339),"offline_grace_days":int(s.gracePeriod.Hours()/24),"plan":"lifetime","device_limit":1})
