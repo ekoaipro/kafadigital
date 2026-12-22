@@ -7,6 +7,8 @@ func TestRebindPostgres(t *testing.T) {
 		{"simple", "SELECT * FROM licenses WHERE id=? AND status=?", "SELECT * FROM licenses WHERE id=$1 AND status=$2"},
 		{"single quoted", "SELECT '?' AS literal, id FROM licenses WHERE id=?", "SELECT '?' AS literal, id FROM licenses WHERE id=$1"},
 		{"escaped quote", "SELECT 'it''s ?' WHERE id=?", "SELECT 'it''s ?' WHERE id=$1"},
+		{"standard string backslash", String.raw`SELECT '\\?' AS value WHERE id=?`, String.raw`SELECT '\\?' AS value WHERE id=$1`},
+		{"escape string backslash", String.raw`SELECT E'\\?' AS value WHERE id=?`, String.raw`SELECT E'\\?' AS value WHERE id=$1`},
 		{"double quoted identifier", "SELECT \"?\" FROM t WHERE id=?", "SELECT \"?\" FROM t WHERE id=$1"},
 		{"line comment", "SELECT ? -- ignore ?\nFROM t WHERE id=?", "SELECT $1 -- ignore ?\nFROM t WHERE id=$2"},
 		{"block comment", "SELECT ? /* ignore ? /* nested ? */ still ? */ WHERE id=?", "SELECT $1 /* ignore ? /* nested ? */ still ? */ WHERE id=$2"},
