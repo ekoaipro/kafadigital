@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/subtle"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
@@ -112,7 +113,7 @@ func main() {
 
 	addr := env("LICENSE_ADDR", "127.0.0.1:8091")
 	log.Printf("KAFA Digital License Platform listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, securityHeaders(mux)))
+	server := &http.Server{\n\t\tAddr: addr,\n\t\tHandler: securityHeaders(mux),\n\t\tReadHeaderTimeout: 5 * time.Second,\n\t\tReadTimeout: 15 * time.Second,\n\t\tWriteTimeout: 15 * time.Second,\n\t\tIdleTimeout: 60 * time.Second,\n\t}\n\tlog.Fatal(server.ListenAndServe())
 }
 
 func migrate(db *sql.DB) error {
