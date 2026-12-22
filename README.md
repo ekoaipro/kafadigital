@@ -16,7 +16,7 @@ A centralized, multi-product licensing platform for KAFA software and future thi
 ```text
 .
 ├── apps/
-│   ├── admin/             # Admin dashboard (planned)
+│   ├── admin/             # Admin dashboard: product/plan/license operations (MVP)
 │   └── member/            # Customer/member area (planned)
 ├── services/
 │   └── license-api/       # License API service
@@ -45,6 +45,8 @@ Existing GOWA Blast license keys and activation records must not be invalidated 
 
 ## Development status
 
-This repository is the dedicated home for the platform. The existing MVP implementation currently lives in the GOWA Blast repository and must be migrated here in reviewed, testable steps. Do not point production clients to this repository until the API, database migration, signing-key management, and deployment have been validated.
+The License API MVP and operational admin dashboard are available on `feature/port-license-api`. The dashboard supports product and plan creation, manual-confirmation license issuance, license listing, and revocation. Payment gateway verification and customer self-service are not implemented.
 
-See [docs/architecture.md](docs/architecture.md) for the target architecture and [docs/migration.md](docs/migration.md) for the migration approach.
+This branch is not production-ready. Compatibility testing against an anonymized legacy database, security review, signing-key management, and staging validation are required before production clients are moved. No production database, customer data, signing private key, or client endpoint has been migrated.
+
+The Member Area MVP security and API design is documented in [docs/member-area-mvp.md](docs/member-area-mvp.md). It is a design specification, not a live customer portal. See also [apps/admin/README.md](apps/admin/README.md), [docs/architecture.md](docs/architecture.md), and [docs/migration.md](docs/migration.md).
