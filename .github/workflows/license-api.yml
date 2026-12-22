@@ -1,0 +1,38 @@
+name: License API CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "services/license-api/**"
+      - ".github/workflows/license-api.yml"
+  pull_request:
+    paths:
+      - "services/license-api/**"
+      - ".github/workflows/license-api.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Go tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/license-api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: services/license-api/go.mod
+          cache: true
+          cache-dependency-path: services/license-api/go.mod
+      - name: Download dependencies
+        run: go mod download
+      - name: Run tests
+        run: go test -race -count=1 ./...
+      - name: Vet
+        run: go vet ./...
